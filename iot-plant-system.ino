@@ -11,7 +11,7 @@ void onPumpForceChange();
 void onFanChange();
 
 // ===== Telegram Bot 設定 =====
-const char* BOT_TOKEN = "YOUR_BOT_TOKEN"; // 請填入自己的 Token（勿將真實 Token 上傳公開倉庫）
+const char* BOT_TOKEN = "YOUR_BOT_TOKEN";
 const char* CHAT_ID   = "YOUR_CHAT_ID"; // 請填入自己的 Chat ID
 const char* TG_API    = "https://api.telegram.org";
 
