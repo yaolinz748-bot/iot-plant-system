@@ -6,16 +6,16 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 
-// ===== Cloud callback prototypes（重要：先宣告，避免 linker 找不到）=====
+
 void onPumpForceChange();
 void onFanChange();
 
-// ===== Telegram Bot 設定 =====
+
 const char* BOT_TOKEN = "YOUR_BOT_TOKEN";
-const char* CHAT_ID   = "YOUR_CHAT_ID"; // 請填入自己的 Chat ID
+const char* CHAT_ID   = "YOUR_CHAT_ID";
 const char* TG_API    = "https://api.telegram.org";
 
-// URL 編碼
+
 String urlEncode(const String &s) {
   String out; out.reserve(s.length() * 3);
   const char *hex = "0123456789ABCDEF";
@@ -42,7 +42,7 @@ void sendTelegram(const String &text) {
   }
 }
 
-// ===== 腳位設定 =====
+
 #define PIN_SOIL      34
 #define PIN_LDR       35
 #define PIN_DHT       4
@@ -53,34 +53,34 @@ void sendTelegram(const String &text) {
 #define PIN_FAN       32
 #define PIN_LIGHT_LED 33
 
-// ===== 感測器 =====
+
 #define DHTTYPE DHT11
 DHT dht(PIN_DHT, DHTTYPE);
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 
-// ===== 參數 =====
+
 int soilDryADC = 3000;
 int soilWetADC = 1200;
 int ldrDarkADC = 1750;
 int ldrBrightADC = 300;
 
-int moistThreshold = 50;          // 低於此值才澆水
-uint32_t pumpMinOnMs = 3000;      // 最短澆水時間1000=1秒
-uint32_t pumpCooldown = 30000;    // 兩次澆水最短間隔
-uint32_t pumpSafetyMaxMs = 20000; // 安全上限（防止一直抽）
+int moistThreshold = 50;
+uint32_t pumpMinOnMs = 3000;
+uint32_t pumpCooldown = 30000;
+uint32_t pumpSafetyMaxMs = 20000;
 
-// ===== 狀態 =====
+
 bool pumping = false;
 uint32_t pumpStart = 0;
 uint32_t lastPumpEnd = 0;
 
-bool fanOn = false;          // 目前風扇實際狀態
-bool lightLedOn = false;     // 目前 PIN33 LED 實際狀態（用來判斷變動發通知）
+bool fanOn = false;
+bool lightLedOn = false;
 
-// ===== LCD 保命（幫浦干擾後可救回）=====
+
 uint32_t lastLcdHeal = 0;
 
-// ===== 工具函數 =====
+
 float mapSoilToPercent(int adc) {
   adc = constrain(adc, soilWetADC, soilDryADC);
   return 100.0f * (soilDryADC - adc) / (soilDryADC - soilWetADC);
@@ -97,7 +97,7 @@ void setRGB(uint8_t r, uint8_t g, uint8_t b) {
 void relayOn()  { digitalWrite(PIN_RELAY, HIGH); }
 void relayOff() { digitalWrite(PIN_RELAY, LOW); }
 
-// LCD：固定欄位輸出 + 空白補齊（避免殘字）
+
 void lcdPrintFixed(int col, int row, const String &s) {
   lcd.setCursor(col, row);
   lcd.print(s);
@@ -106,7 +106,7 @@ void lcdPrintFixed(int col, int row, const String &s) {
 }
 
 void lcdHealIfNeeded() {
-  // 每 10 秒重新 init 一次（幫浦干擾後很有用）
+
   uint32_t now = millis();
   if (now - lastLcdHeal >= 10000) {
     lcd.init();
@@ -147,30 +147,30 @@ void loop() {
   ArduinoCloud.update();
   lcdHealIfNeeded();
 
-  // ===== 讀取感測器 =====
+
   int soilADC = analogRead(PIN_SOIL);
   int ldrADC  = analogRead(PIN_LDR);
   float t = dht.readTemperature();
   float h = dht.readHumidity();
 
-  // ===== 轉換成百分比 / Cloud 變數 =====
+
   soilPct  = mapSoilToPercent(soilADC);
   lightPct = mapLightToPercent(ldrADC);
   if (!isnan(t)) tempC = t;
   if (!isnan(h)) humi  = h;
 
-  // ===== 風扇控制（Cloud 手動優先；自動狀態變動才通知）=====
+
   if (fan) {
-    // Cloud 強制 ON（若狀態變動才通知）
+
     if (!fanOn) {
       digitalWrite(PIN_FAN, HIGH);
       fanOn = true;
       Serial.println("[FAN] Cloud ON");
-      // 如果你也想「手動開」通知，打開下一行：
-      // sendTelegram("🌀 手動開啟風扇散熱");
+
+
     }
   } else {
-    // 自動模式：溫度過熱/正常 變動才通知
+
     if (!isnan(t)) {
       if (t > 26.0 && !fanOn) {
         digitalWrite(PIN_FAN, HIGH);
@@ -186,29 +186,27 @@ void loop() {
     }
   }
 
-  // ===== RGB LED 狀態燈 =====
+
   if (pumping) setRGB(255, 0, 0);
   else if (soilPct < moistThreshold + 5) setRGB(255, 120, 0);
   else setRGB(0, 255, 20);
 
-  // ===== 光敏 LED 控制（變動才通知）=====
-  // 太暗 <50：開燈 + 通知一次
+
   if (lightPct < 50 && !lightLedOn) {
     digitalWrite(PIN_LIGHT_LED, HIGH);
     lightLedOn = true;
     Serial.println("[LIGHT] Too dark -> LED ON");
     sendTelegram("🌙 亮度太暗，開啟補光LED");
   }
-  // 亮度正常 >70：關燈 + 通知一次
+
   else if (lightPct > 70 && lightLedOn) {
     digitalWrite(PIN_LIGHT_LED, LOW);
     lightLedOn = false;
     Serial.println("[LIGHT] Bright enough -> LED OFF");
     sendTelegram("☀️ 亮度正常，關閉補光LED");
   }
-  // 50~70 保持不動作（避免閃爍/狂通知）
 
-  // ===== 自動澆水 =====
+
   uint32_t now = millis();
 
   if (!pumping) {
@@ -241,7 +239,7 @@ void loop() {
     }
   }
 
-  // ===== LCD 顯示 =====
+
   String line0 = "Soil:" + String((int)soilPct) + "% ";
   line0 += (pumping ? "W" : " ");
   lcdPrintFixed(0, 0, line0);
@@ -254,7 +252,7 @@ void loop() {
   delay(800);
 }
 
-// ===== Cloud callback =====
+
 void onPumpForceChange() {
   if (pumpForce && !pumping) {
     pumping = true;
@@ -276,5 +274,5 @@ void onPumpForceChange() {
 }
 
 void onFanChange() {
-  // 風扇控制在 loop() 做，這裡只保留 callback
+
 }
