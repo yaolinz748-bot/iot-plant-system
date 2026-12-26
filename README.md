@@ -57,3 +57,7 @@ flowchart LR
 
 - `docs/project-plan.md`：專題計畫書全文（文字版，依原始 Word 計畫書轉換；計畫書內的圖片請見原始 Word 檔）
 - 原始專題計畫書 Word 檔（`20250601_1.docx`）未收錄於此倉庫。
+
+## 程式碼
+
+- ESP32 主程式：[`iot-plant-system.ino`](iot-plant-system.ino)（Telegram Bot Token 與 Chat ID 已遮蔽，使用前請填入自己的設定；Arduino Cloud 的 `thingProperties.h` 需依自己的 Thing 重新產生）
